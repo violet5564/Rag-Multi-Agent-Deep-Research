@@ -6,8 +6,13 @@ from datetime import date
 from src.llm.gemini import generate_text
 from src.state import PlanItem, ResearchState
 
-
+# 把llm返回str解析为固定dict格式
 def _parse_plan_items(raw_text: str) -> list[PlanItem]:
+    """Parse and validate the LLM response into structured plan items.
+
+    The model is expected to return a raw JSON array. This helper strips
+    optional Markdown code fences, parses the JSON, and validates the schema.
+    """
     cleaned_text = raw_text.strip()
     code_block_match = re.search(r"```(?:json)?\s*(.*?)```", cleaned_text, re.DOTALL | re.IGNORECASE)
     if code_block_match:
@@ -37,6 +42,11 @@ def _parse_plan_items(raw_text: str) -> list[PlanItem]:
 
 
 def _fallback_plan_items(user_query: str, current_date: str) -> list[PlanItem]:
+    """Return a deterministic fallback plan when the LLM call fails.
+
+    This keeps the workflow runnable during local development, offline work,
+    or temporary API/network failures. It is not the final production behavior.
+    """
     if "agent" in user_query.lower() or "智能体" in user_query:
         return [
             {
@@ -81,6 +91,11 @@ def _fallback_plan_items(user_query: str, current_date: str) -> list[PlanItem]:
 
 
 def _build_planning_prompt(user_query: str, current_date: str) -> str:
+    """Build the prompt used by the planning model.
+
+    The prompt tells the model to produce 3-5 focused subtasks in JSON format.
+    We keep it explicit because downstream nodes depend on a stable schema.
+    """
     return f"""You are a research planning agent.
 Your job is to break a research topic into 3 to 5 focused subtasks.
 
@@ -111,15 +126,28 @@ Example output format:
 
 
 def planner_node(state: ResearchState) -> dict:
+    """Planner node for the workflow.
+
+    Input:
+        - user_query: the original user request
+        - current_date: used to make search queries current
+
+    Output:
+        - plan_items: structured subtasks for the research stage
+        - search_queries: extracted query strings for convenience
+        - errors: any LLM / parsing errors encountered during planning
+    """
     user_query = state["user_query"]
     current_date = state["current_date"]
     prompt = _build_planning_prompt(user_query, current_date)
     errors = list(state.get("errors", []))
 
     try:
+        # Prefer the LLM-generated plan when the API call succeeds.
         raw_text = generate_text(prompt)
         plan_items = _parse_plan_items(raw_text)
     except Exception as error:
+        # Fall back to a deterministic plan so the rest of the workflow can still run.
         errors.append(f"planner_llm_error: {error}")
         plan_items = _fallback_plan_items(user_query, current_date)
 
