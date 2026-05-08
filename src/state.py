@@ -15,6 +15,14 @@ class Document(TypedDict):
     source_query: str
 
 
+class DocumentChunk(TypedDict):
+    text: str
+    source_title: str
+    source_url: str
+    source_query: str
+    chunk_index: int
+
+
 class RetrievedChunk(TypedDict):
     text: str
     source_title: str
@@ -42,6 +50,7 @@ class ResearchState(TypedDict):
     plan_items: list[PlanItem]
     search_results: list[SearchResult]
     documents: list[Document]
+    document_chunks: list[DocumentChunk]
     retrieved_chunks: list[RetrievedChunk]
     draft_report: str
     review_result: ReviewResult

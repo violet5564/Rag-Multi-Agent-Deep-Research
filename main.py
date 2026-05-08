@@ -15,6 +15,7 @@ def build_initial_state(user_query: str) -> dict:
         "plan_items": [],
         "search_results": [],
         "documents": [],
+        "document_chunks": [],
         "retrieved_chunks": [],
         "draft_report": "",
         "review_result": {
@@ -53,6 +54,14 @@ def main():
         print(f"{index}. {document['title']}")
         print(f"   url: {document['url']}")
         print(f"   chars: {len(document['content'])}")
+
+    print("\n=== Document Chunks ===")
+    print(f"Generated chunks: {len(final_state['document_chunks'])}")
+    for index, chunk in enumerate(final_state["document_chunks"][:5], start=1):
+        print(f"{index}. {chunk['source_title']}")
+        print(f"   url: {chunk['source_url']}")
+        print(f"   chunk_index: {chunk['chunk_index']}")
+        print(f"   chars: {len(chunk['text'])}")
 
     if final_state["errors"]:
         print("\n=== Errors ===")
