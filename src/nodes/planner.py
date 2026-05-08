@@ -105,21 +105,25 @@ Current date: {current_date}
 Return only a JSON array. Each item must contain exactly these fields:
 - title: a short and clear task title
 - intent: what this subtask is trying to investigate
-- query: a precise search engine query, preferably in English when the topic is technical or global
+- query: a concise search engine query, preferably in English when the topic is technical or global
 
 Planning requirements:
 1. Cover the topic comprehensively with clear logic.
 2. Usually include background, current technology status, practical applications, competitive landscape, and future trends.
 3. If the topic involves multiple companies, products, or frameworks, include a comparison-oriented subtask.
 4. Keep the number of subtasks between 3 and 5.
-5. Do not include explanations, markdown, or comments. Return only valid JSON.
+5. Search queries should use 4 to 10 keywords, not full sentences.
+6. Prefer concrete entities and keywords such as LangGraph, CrewAI, AutoGen, agent frameworks, agentic AI, open source.
+7. Do not force every query to include a year; use latest, current, or recent when that improves recall.
+8. Avoid vague report-style phrases such as market impact, future outlook, and global landscape unless necessary.
+9. Do not include explanations, markdown, or comments. Return only valid JSON.
 
 Example output format:
 [
   {{
     "title": "Basic background",
     "intent": "Understand the definition, scope, and recent development of the topic.",
-    "query": "topic overview background latest developments 2026"
+    "query": "agentic AI overview latest developments"
   }}
 ]
 """
