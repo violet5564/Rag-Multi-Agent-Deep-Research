@@ -1,4 +1,4 @@
-# RAG Multi-Agent Deep Research
+# InsightGraph: Multi-Agent Deep Research System
 
 一个基于 LangGraph 的多智能体深度调研项目。
 
