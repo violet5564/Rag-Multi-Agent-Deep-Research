@@ -27,6 +27,7 @@ dist/
 
 # Local data and generated artifacts
 chroma_db/
+.chroma/
 vector_store/
 outputs/
 reports/

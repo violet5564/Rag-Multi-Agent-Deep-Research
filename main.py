@@ -63,6 +63,16 @@ def main():
         print(f"   chunk_index: {chunk['chunk_index']}")
         print(f"   chars: {len(chunk['text'])}")
 
+    print("\n=== Retrieved Chunks ===")
+    print(f"Retrieved chunks: {len(final_state['retrieved_chunks'])}")
+    for index, chunk in enumerate(final_state["retrieved_chunks"][:5], start=1):
+        preview = chunk["text"].replace("\n", " ")[:120]
+        print(f"{index}. {chunk['source_title']}")
+        print(f"   url: {chunk['source_url']}")
+        print(f"   score: {chunk['score']:.3f}")
+        print(f"   chunk_index: {chunk['chunk_index']}")
+        print(f"   preview: {preview}...")
+
     if final_state["errors"]:
         print("\n=== Errors ===")
         for error in final_state["errors"]:

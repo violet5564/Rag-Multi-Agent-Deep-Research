@@ -27,6 +27,8 @@ class RetrievedChunk(TypedDict):
     text: str
     source_title: str
     source_url: str
+    source_query: str
+    chunk_index: int
     score: float
 
 

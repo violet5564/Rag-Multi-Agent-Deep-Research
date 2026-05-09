@@ -18,6 +18,6 @@ def split_text(text: str, chunk_size: int = 1000, chunk_overlap: int = 150) -> l
         chunk_size=chunk_size,
         chunk_overlap=chunk_overlap,
         length_function=len,
-        separators=["\n\n", "\n", "。", "！", "？", ". ", " ", ""],
+        separators=["\n\n", "\n", "?", "?", "?", ". ", " ", ""],
     )
     return text_splitter.split_text(cleaned_text)
