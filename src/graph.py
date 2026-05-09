@@ -28,6 +28,18 @@ def build_graph():
     graph_builder.add_edge("retriever", "summarizer")
     graph_builder.add_edge("summarizer", "writer")
     graph_builder.add_edge("writer", "reviewer")
-    graph_builder.add_edge("reviewer", END)
+
+    def route_after_review(state: ResearchState) -> str:
+        review_result = state.get("review_result", {})
+        iteration = state.get("iteration", 0)
+        max_iterations = state.get("max_iterations", 2)
+
+        if review_result.get("approved", False):
+            return END
+        if iteration >= max_iterations:
+            return END
+        return "writer"
+
+    graph_builder.add_conditional_edges("reviewer", route_after_review)
 
     return graph_builder.compile()

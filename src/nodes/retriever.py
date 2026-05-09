@@ -38,22 +38,27 @@ def retriever_node(state: ResearchState) -> dict:
         add_chunks(document_chunks)
 
         retrieved_chunks: list[RetrievedChunk] = []
+        retrieved_chunks_by_task: dict[str, list[RetrievedChunk]] = {}
 
         # Retrieve evidence for the user's original high-level research question.
         retrieved_chunks.extend(query_chunks(state["user_query"], top_k=USER_QUERY_TOP_K))
 
         # Also retrieve evidence for each planner query to improve topic coverage.
-        for query in state.get("search_queries", []):
-            retrieved_chunks.extend(query_chunks(query, top_k=PLAN_QUERY_TOP_K))
+        for task in state.get("plan_items", []):
+            task_query = task["query"]
+            task_chunks = query_chunks(task_query, top_k=PLAN_QUERY_TOP_K)
+            retrieved_chunks.extend(task_chunks)
+            retrieved_chunks_by_task[task["title"]] = task_chunks
 
         # Merge overlapping retrieval results and keep only the strongest evidence.
         deduplicated_chunks = _deduplicate_chunks(retrieved_chunks)
         return {
             "retrieved_chunks": deduplicated_chunks[:MAX_RETRIEVED_CHUNKS],
+            "retrieved_chunks_by_task": retrieved_chunks_by_task,
             "errors": errors,
         }
     except Exception as error:
         # Retrieval depends on external embedding APIs and a local vector DB.
         # Record failures in state so the graph can continue instead of crashing.
         errors.append(f"retriever_error: {error}")
-        return {"retrieved_chunks": [], "errors": errors}
+        return {"retrieved_chunks": [], "retrieved_chunks_by_task": {}, "errors": errors}

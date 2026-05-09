@@ -17,6 +17,7 @@ def build_initial_state(user_query: str) -> dict:
         "documents": [],
         "document_chunks": [],
         "retrieved_chunks": [],
+        "retrieved_chunks_by_task": {},
         "task_summaries": [],
         "draft_report": "",
         "review_result": {
@@ -74,6 +75,11 @@ def main():
         print(f"   chunk_index: {chunk['chunk_index']}")
         print(f"   preview: {preview}...")
 
+    if final_state.get("retrieved_chunks_by_task"):
+        print("\n=== Retrieved Chunks by Task ===")
+        for task_title, chunks in final_state["retrieved_chunks_by_task"].items():
+            print(f"- {task_title}: {len(chunks)} chunks")
+
     print("\n=== Task Summaries ===")
     print(f"Task summaries: {len(final_state['task_summaries'])}")
     for index, summary in enumerate(final_state["task_summaries"][:5], start=1):
@@ -89,6 +95,9 @@ def main():
 
     print("\n=== Review Result ===")
     print(final_state["review_result"])
+
+    print("\n=== Iteration ===")
+    print(f"{final_state['iteration']} / {final_state['max_iterations']}")
 
     print("\n=== Final Report ===")
     print(final_state["final_report"])

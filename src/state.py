@@ -61,6 +61,7 @@ class ResearchState(TypedDict):
     documents: list[Document]
     document_chunks: list[DocumentChunk]
     retrieved_chunks: list[RetrievedChunk]
+    retrieved_chunks_by_task: dict[str, list[RetrievedChunk]]
     task_summaries: list[TaskSummary]
     draft_report: str
     review_result: ReviewResult

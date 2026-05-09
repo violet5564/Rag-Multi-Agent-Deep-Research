@@ -1,4 +1,7 @@
+import hashlib
+import re
 import time
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from src.state import Document, ResearchState, SearchResult
 from src.tools.search import search_tool
@@ -9,6 +12,60 @@ SEARCH_RESULTS_PER_QUERY = 3
 MAX_SEARCH_RETRIES = 2
 RETRY_DELAY_SECONDS = 1.0
 MIN_DOCUMENT_CHARS = 500
+LOW_QUALITY_TITLE_PATTERNS = (
+    "sponsored",
+    "advertisement",
+    "promo",
+    "subscribe",
+    "newsletter",
+    "buy now",
+)
+LOW_QUALITY_CONTENT_PATTERNS = (
+    "subscribe to our newsletter",
+    "accept all cookies",
+    "cookie settings",
+    "sign up for free",
+    "contact us for a quote",
+)
+
+
+def _normalize_url(url: str) -> str:
+    """Normalize URLs so tracking parameters do not create duplicate records."""
+    parsed = urlsplit(url.strip())
+    filtered_query = [
+        (key, value)
+        for key, value in parse_qsl(parsed.query, keep_blank_values=True)
+        if not key.lower().startswith("utm_")
+        and key.lower() not in {"srsltid", "gclid", "fbclid", "yclid"}
+    ]
+    return urlunsplit(
+        (
+            parsed.scheme.lower(),
+            parsed.netloc.lower(),
+            parsed.path.rstrip("/"),
+            urlencode(filtered_query, doseq=True),
+            "",
+        )
+    )
+
+
+def _content_fingerprint(title: str, content: str) -> str:
+    """Build a lightweight duplicate detector for reposted pages."""
+    normalized = f"{title.strip().lower()}::{re.sub(r'\\s+', ' ', content).strip().lower()[:2000]}"
+    return hashlib.sha1(normalized.encode("utf-8")).hexdigest()
+
+
+def _is_low_quality_document(title: str, content: str) -> bool:
+    """Filter obvious marketing pages and very weak evidence pages."""
+    normalized_title = title.lower()
+    normalized_content = content.lower()
+    if len(content) < MIN_DOCUMENT_CHARS:
+        return True
+    if any(pattern in normalized_title for pattern in LOW_QUALITY_TITLE_PATTERNS):
+        return True
+    if any(pattern in normalized_content for pattern in LOW_QUALITY_CONTENT_PATTERNS):
+        return True
+    return False
 
 
 def _deduplicate_results(results: list[SearchResult]) -> list[SearchResult]:
@@ -17,11 +74,11 @@ def _deduplicate_results(results: list[SearchResult]) -> list[SearchResult]:
     unique_results: list[SearchResult] = []
 
     for result in results:
-        url = result["url"]
+        url = _normalize_url(result["url"])
         if url in seen_urls:
             continue
         seen_urls.add(url)
-        unique_results.append(result)
+        unique_results.append({**result, "url": url})
 
     return unique_results
 
@@ -46,19 +103,27 @@ def _search_with_retry(query: str) -> tuple[list[SearchResult], list[Document]]:
 def _fetch_documents(search_results: list[SearchResult], errors: list[str]) -> list[Document]:
     """Fetch webpage content for search results and keep usable documents."""
     documents: list[Document] = []
+    seen_fingerprints: set[str] = set()
 
     for result in search_results:
-        url = result["url"]
+        url = _normalize_url(result["url"])
 
         try:
             fetched_title, content = fetch_webpage_text(url)
-            if len(content) < MIN_DOCUMENT_CHARS:
-                errors.append(f"researcher_short_document: url={url!r}, chars={len(content)}")
+            title = fetched_title or result["title"]
+            if _is_low_quality_document(title, content):
+                errors.append(f"researcher_low_quality_document: url={url!r}, chars={len(content)}")
                 continue
 
+            fingerprint = _content_fingerprint(title, content)
+            if fingerprint in seen_fingerprints:
+                errors.append(f"researcher_duplicate_document: url={url!r}")
+                continue
+
+            seen_fingerprints.add(fingerprint)
             documents.append(
                 {
-                    "title": fetched_title or result["title"],
+                    "title": title,
                     "url": url,
                     "content": content,
                     "source_query": result["source_query"],
@@ -75,9 +140,16 @@ def _merge_documents(primary_documents: list[Document], fallback_documents: list
     documents_by_url: dict[str, Document] = {}
 
     for document in primary_documents + fallback_documents:
-        if len(document["content"]) < MIN_DOCUMENT_CHARS:
+        normalized_url = _normalize_url(document["url"])
+        title = document["title"].strip()
+        content = document["content"].strip()
+        if _is_low_quality_document(title, content):
             continue
-        documents_by_url.setdefault(document["url"], document)
+
+        candidate = {**document, "url": normalized_url, "title": title, "content": content}
+        existing = documents_by_url.get(normalized_url)
+        if existing is None or len(candidate["content"]) > len(existing["content"]):
+            documents_by_url[normalized_url] = candidate
 
     return list(documents_by_url.values())
 
