@@ -1,10 +1,9 @@
-import json
-import re
 import sys
 from datetime import date
 
 from src.llm.gemini import generate_text
 from src.state import PlanItem, ResearchState
+from src.utils.json_utils import loads_llm_json
 
 # 把llm返回str解析为固定dict格式
 def _parse_plan_items(raw_text: str) -> list[PlanItem]:
@@ -13,12 +12,7 @@ def _parse_plan_items(raw_text: str) -> list[PlanItem]:
     The model is expected to return a raw JSON array. This helper strips
     optional Markdown code fences, parses the JSON, and validates the schema.
     """
-    cleaned_text = raw_text.strip()
-    code_block_match = re.search(r"```(?:json)?\s*(.*?)```", cleaned_text, re.DOTALL | re.IGNORECASE)
-    if code_block_match:
-        cleaned_text = code_block_match.group(1).strip()
-
-    data = json.loads(cleaned_text)
+    data = loads_llm_json(raw_text)
     if not isinstance(data, list):
         raise ValueError("Planner output must be a JSON list")
 
@@ -159,30 +153,30 @@ def planner_node(state: ResearchState) -> dict:
     return {"plan_items": plan_items, "search_queries": search_queries, "errors": errors}
 
 
-def main():
-    user_query = " ".join(sys.argv[1:]).strip()
-    if not user_query:
-        user_query = "帮我写一份2026年全球 AI Agent 行业发展报告，重点对比各大公司的开源框架。"
+# def main():
+#     user_query = " ".join(sys.argv[1:]).strip()
+#     if not user_query:
+#         user_query = "帮我写一份2026年全球 AI Agent 行业发展报告，重点对比各大公司的开源框架。"
 
-    result = planner_node(
-        {
-            "user_query": user_query,
-            "current_date": date.today().isoformat(),
-            "search_queries": [],
-            "plan_items": [],
-            "search_results": [],
-            "documents": [],
-            "retrieved_chunks": [],
-            "draft_report": "",
-            "review_result": {"approved": False, "score": 0, "issues": [], "suggestions": []},
-            "final_report": "",
-            "iteration": 0,
-            "max_iterations": 2,
-            "errors": [],
-        }
-    )
-    print(json.dumps(result, ensure_ascii=False, indent=2))
+#     result = planner_node(
+#         {
+#             "user_query": user_query,
+#             "current_date": date.today().isoformat(),
+#             "search_queries": [],
+#             "plan_items": [],
+#             "search_results": [],
+#             "documents": [],
+#             "retrieved_chunks": [],
+#             "draft_report": "",
+#             "review_result": {"approved": False, "score": 0, "issues": [], "suggestions": []},
+#             "final_report": "",
+#             "iteration": 0,
+#             "max_iterations": 2,
+#             "errors": [],
+#         }
+#     )
+#     print(json.dumps(result, ensure_ascii=False, indent=2))
 
 
-if __name__ == "__main__":
-    main()
+# if __name__ == "__main__":
+#     main()

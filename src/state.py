@@ -38,6 +38,13 @@ class PlanItem(TypedDict):
     query: str
 
 
+class TaskSummary(TypedDict):
+    title: str
+    intent: str
+    query: str
+    summary: str
+
+
 class ReviewResult(TypedDict):
     approved: bool
     score: int
@@ -54,6 +61,7 @@ class ResearchState(TypedDict):
     documents: list[Document]
     document_chunks: list[DocumentChunk]
     retrieved_chunks: list[RetrievedChunk]
+    task_summaries: list[TaskSummary]
     draft_report: str
     review_result: ReviewResult
     final_report: str

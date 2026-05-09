@@ -17,6 +17,7 @@ def build_initial_state(user_query: str) -> dict:
         "documents": [],
         "document_chunks": [],
         "retrieved_chunks": [],
+        "task_summaries": [],
         "draft_report": "",
         "review_result": {
             "approved": False,
@@ -71,6 +72,14 @@ def main():
         print(f"   url: {chunk['source_url']}")
         print(f"   score: {chunk['score']:.3f}")
         print(f"   chunk_index: {chunk['chunk_index']}")
+        print(f"   preview: {preview}...")
+
+    print("\n=== Task Summaries ===")
+    print(f"Task summaries: {len(final_state['task_summaries'])}")
+    for index, summary in enumerate(final_state["task_summaries"][:5], start=1):
+        preview = summary["summary"].replace("\n", " ")[:200]
+        print(f"{index}. {summary['title']}")
+        print(f"   query: {summary['query']}")
         print(f"   preview: {preview}...")
 
     if final_state["errors"]:
