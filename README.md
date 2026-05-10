@@ -110,3 +110,36 @@ SEARCH_BACKEND=duckduckgo,brave,yahoo,wikipedia
 - Approved report: show the final report content.
 - Rejected report: show the draft report content plus the warning `⚠️ 本报告未通过系统严格审核，证据来源可能存在缺失，仅供参考。`
 - Do not render separate Draft Report and Final Report panels in the UI.
+## Phase 2 PostgreSQL Smoke Test
+
+The local Docker Compose service matches the default checkpoint URL:
+
+```env
+POSTGRES_URL=postgresql://postgres:postgres@localhost:5432/deep_research
+```
+
+Start PostgreSQL:
+
+```powershell
+docker compose up -d
+```
+
+Run the pipeline with a fixed `thread_id`:
+
+```powershell
+.\.venv\Scripts\python.exe main.py --thread-id phase2_smoke_001 "Write a short report about 2026 AI agent trends."
+```
+
+Inspect persisted checkpoints:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/phase2_smoke_test.py check --thread-id phase2_smoke_001
+```
+
+Optional all-in-one run helper:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/phase2_smoke_test.py run --thread-id phase2_smoke_001 "Write a short report about 2026 AI agent trends."
+```
+
+Restart Python, optionally restart the `agent_postgres` container, then run the `check` command again with the same `thread_id`. The smoke test passes when the checkpoint count remains non-zero after restart.
