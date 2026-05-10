@@ -93,5 +93,9 @@ def reviewer_node(state: ResearchState) -> dict:
         errors.append(f"reviewer_error: {error}")
         review_result = _fallback_review_result()
 
-    final_report = draft_report if review_result["approved"] else ""
-    return {"review_result": review_result, "final_report": final_report, "errors": errors}
+    if not review_result["approved"]:
+        errors.append(
+            f"review_rejected: score={review_result['score']}, issues={review_result['issues']}"
+        )
+
+    return {"review_result": review_result, "final_report": draft_report, "errors": errors}

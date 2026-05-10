@@ -10,7 +10,7 @@ from src.nodes.writer import writer_node
 from src.state import ResearchState
 
 
-def build_graph():
+def build_graph(checkpointer=None):
     graph_builder = StateGraph(ResearchState)
 
     graph_builder.add_node("planner", planner_node)
@@ -42,4 +42,4 @@ def build_graph():
 
     graph_builder.add_conditional_edges("reviewer", route_after_review)
 
-    return graph_builder.compile()
+    return graph_builder.compile(checkpointer=checkpointer)

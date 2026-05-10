@@ -99,4 +99,14 @@ SEARCH_BACKEND=duckduckgo,brave,yahoo,wikipedia
 - 前端接入
 - 更细粒度的引用追踪
 - 更稳定的来源质量过滤
+## Current Phase Status
 
+- Phase 2 is complete in the working model: LangGraph checkpoints are wired to PostgreSQL through `POSTGRES_URL`, `thread_id` scopes each research run, and `list_thread_checkpoints(thread_id)` can read history back.
+- The UI-facing report contract is now unified: only one report display area should be shown, with a warning banner when review does not pass.
+- Phase 3 is next: Redis caching for search, web fetch, and embeddings should be added without changing the node logic contract.
+
+## Display Contract
+
+- Approved report: show the final report content.
+- Rejected report: show the draft report content plus the warning `⚠️ 本报告未通过系统严格审核，证据来源可能存在缺失，仅供参考。`
+- Do not render separate Draft Report and Final Report panels in the UI.

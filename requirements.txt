@@ -9,3 +9,5 @@ requests
 beautifulsoup4
 ddgs
 pydantic
+langgraph-checkpoint-postgres
+psycopg[binary]
