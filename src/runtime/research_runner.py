@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
 from datetime import date
 from uuid import uuid4
 
@@ -89,6 +90,52 @@ def run_research(
     with open_postgres_checkpointer() as checkpointer:
         app = build_graph(checkpointer=checkpointer)
         return app.invoke(initial_state, config=config)
+
+
+async def stream_research(
+    user_query: str,
+    *,
+    thread_id: str | None = None,
+    run_id: str | None = None,
+) -> AsyncIterator[tuple[str, dict[str, object], ResearchState]]:
+    """Stream graph updates as (node_name, partial_state) tuples.
+
+    This is used by Chainlit to render one step per LangGraph node while keeping
+    the CLI/smoke test path unchanged.
+    """
+    initial_state = build_initial_state(user_query, thread_id=thread_id, run_id=run_id)
+    config = build_checkpoint_config(
+        initial_state["thread_id"],
+        run_id=initial_state["run_id"],
+        user_query=user_query,
+    )
+
+    from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+
+    from src.runtime.checkpointing import get_postgres_url
+
+    postgres_url = get_postgres_url()
+    latest_state = initial_state.copy()
+
+    if not postgres_url:
+        app = build_graph(checkpointer=None)
+        async for chunk in app.astream(initial_state, config=config, stream_mode="updates"):
+            if isinstance(chunk, dict) and chunk:
+                node_name, partial_state = next(iter(chunk.items()))
+                if isinstance(partial_state, dict):
+                    latest_state = {**latest_state, **partial_state}
+                    yield node_name, partial_state, latest_state
+        return
+
+    async with AsyncPostgresSaver.from_conn_string(postgres_url) as checkpointer:
+        await checkpointer.setup()
+        app = build_graph(checkpointer=checkpointer)
+        async for chunk in app.astream(initial_state, config=config, stream_mode="updates"):
+            if isinstance(chunk, dict) and chunk:
+                node_name, partial_state = next(iter(chunk.items()))
+                if isinstance(partial_state, dict):
+                    latest_state = {**latest_state, **partial_state}
+                    yield node_name, partial_state, latest_state
 
 
 def format_run_summary(final_state: ResearchState) -> str:

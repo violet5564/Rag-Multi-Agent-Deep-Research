@@ -36,7 +36,8 @@ def _normalize_url(url: str) -> str:
 
 def _content_fingerprint(title: str, content: str) -> str:
     """Build a lightweight duplicate detector for reposted pages."""
-    normalized = f"{title.strip().lower()}::{re.sub(r'\\s+', ' ', content).strip().lower()[:2000]}"
+    normalized_content = re.sub(r"\s+", " ", content).strip().lower()[:2000]
+    normalized = f"{title.strip().lower()}::{normalized_content}"
     return hashlib.sha1(normalized.encode("utf-8")).hexdigest()
 
 

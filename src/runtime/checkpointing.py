@@ -8,6 +8,7 @@ from dotenv import load_dotenv
 from langgraph.checkpoint.postgres import PostgresSaver
 
 from src.llm.gemini import PROJECT_ROOT
+from src.state import ResearchState
 
 
 load_dotenv(PROJECT_ROOT / ".env", encoding="utf-8-sig")
@@ -112,3 +113,27 @@ def list_recent_runs(limit: int = 20) -> list[dict[str, object]]:
                 break
 
         return runs
+
+
+def load_run_state(thread_id: str, checkpoint_id: str) -> ResearchState | None:
+    """Load the state snapshot stored at a specific checkpoint."""
+    with open_postgres_checkpointer() as checkpointer:
+        if checkpointer is None:
+            return None
+
+        checkpoint_tuple = checkpointer.get_tuple(
+            {
+                "configurable": {
+                    "thread_id": thread_id,
+                    "checkpoint_ns": "",
+                    "checkpoint_id": checkpoint_id,
+                }
+            }
+        )
+        if checkpoint_tuple is None:
+            return None
+
+        channel_values = checkpoint_tuple.checkpoint.get("channel_values", {})
+        if not isinstance(channel_values, dict):
+            return None
+        return channel_values  # type: ignore[return-value]

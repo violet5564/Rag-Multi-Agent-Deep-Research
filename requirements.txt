@@ -12,3 +12,5 @@ pydantic
 langgraph-checkpoint-postgres
 psycopg[binary]
 redis
+chainlit
+pytest

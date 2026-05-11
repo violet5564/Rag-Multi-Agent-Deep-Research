@@ -23,11 +23,15 @@ CHROMA_DIR = PROJECT_ROOT / ".chroma"
 COLLECTION_PREFIX = "deep_research_chunks"
 
 
-def _get_client() -> chromadb.PersistentClient:
+def get_chroma_client() -> chromadb.PersistentClient:
     """Create a local persistent ChromaDB client."""
     # PersistentClient stores the vector DB on disk, so later nodes can query it.
     Path(CHROMA_DIR).mkdir(parents=True, exist_ok=True)
     return chromadb.PersistentClient(path=str(CHROMA_DIR))
+
+
+def _get_client() -> chromadb.PersistentClient:
+    return get_chroma_client()
 
 
 def build_collection_name(run_id: str) -> str:

@@ -1,6 +1,16 @@
-# RAG Multi-Agent Deep Research
+# InsightGraph: Multi-Agent Deep Research System
 
-一个基于 LangGraph 的多智能体深度研究项目。用户输入研究主题后，系统会自动完成任务规划、网页搜索、正文抓取、文档切块、向量检索、子任务总结、报告撰写和报告审核。
+一个基于 LangGraph 的多智能体深度调研项目。
+
+用户输入一个研究主题后，系统会自动完成：
+
+- 任务规划
+- 网页搜索与正文抓取
+- 文档切块
+- 向量检索
+- 子任务总结
+- 报告撰写
+- 报告评审
 
 ## 当前流程
 
@@ -18,13 +28,24 @@ START
 
 ## 核心能力
 
-- Gemini LLM 负责 planner / summarizer / writer / reviewer
-- Tavily 为主搜索入口，DDGS 等后端作为 fallback
+- Gemini LLM 负责 `planner / summarizer / writer / reviewer`
+- Tavily 为主搜索引擎，DDG + web fetch 为 fallback
 - `RecursiveCharacterTextSplitter` 负责语义切块
-- Gemini Embedding + 本地 embedded ChromaDB 负责向量检索
-- LangGraph checkpoint 使用 PostgreSQL 持久化
-- Redis 缓存搜索、网页正文和 embedding，Redis 不可用时自动回退直连
-- 最终报告按 run 保存到 `outputs/runs/{thread_id}/{run_id}/final_report.md`
+- Gemini Embedding + ChromaDB 负责向量检索
+- `reviewer` 会对报告质量进行打分并给出建议
+- 最终报告会保存为 `outputs/final_report.md`
+
+## 当前完成度
+
+项目已经打通端到端链路，当前可以：
+
+- 从用户问题生成 3-5 个子任务
+- 抓取网页搜索结果和正文内容
+- 切块并构建本地向量库
+- 按用户问题和子任务检索证据
+- 为每个子任务生成总结
+- 生成结构化 Markdown 报告
+- 对报告做质量评审
 
 ## 运行示例
 
@@ -40,13 +61,26 @@ START
 .\.venv\Scripts\python.exe main.py "Write a report about open-source AI agent frameworks in 2026."
 ```
 
-复用固定 `thread_id`：
+## Docker 部署
+
+如果想直接用容器跑完整系统：
 
 ```powershell
-.\.venv\Scripts\python.exe main.py --thread-id phase2_smoke_001 "Write a short report about 2026 AI agent trends."
+docker compose up --build
 ```
 
-CLI 会打印 `Thread ID` 和本次执行的 `Run ID`。
+然后访问：
+
+```text
+http://localhost:8000
+```
+
+说明：
+
+- `app` 负责 Chainlit UI
+- `postgres` 负责 LangGraph checkpoint 持久化
+- `redis` 负责缓存
+- Chroma 仍然使用本地 embedded 模式，通过 `.chroma/` 卷持久化
 
 ## 环境变量
 
@@ -61,91 +95,35 @@ SEARCH_API=tavily
 TAVILY_API_KEY=
 TAVILY_SEARCH_DEPTH=advanced
 SEARCH_BACKEND=duckduckgo,brave,yahoo,wikipedia
-
-POSTGRES_URL=postgresql://postgres:postgres@localhost:5432/deep_research
-REDIS_URL=redis://localhost:6379/0
 ```
 
-## 当前阶段状态
+说明：
 
-- Phase 2 已完成：LangGraph checkpoints 通过 PostgreSQL 持久化，`thread_id` 负责 checkpoint 线程。
-- Phase 3 已完成：Redis 对搜索、网页抓取和 embedding 做 best-effort 缓存，writer/reviewer 生成链路不缓存。
-- Phase 4 已完成接入 Chainlit 前置准备：ChromaDB 保持本地 `.chroma/` embedded 模式，但 collection 已按 `run_id` 隔离。
-- 不新增自定义 run metadata 表：`run_id` 和 `user_query` 直接写入 LangGraph checkpoint config，并由 LangGraph 存入 checkpoint metadata。
+- `GEMINI_API_KEY` 同时用于 LLM 和 Embedding
+- ChromaDB 数据保存在本地 `.chroma/`
+- 最终报告保存在 `outputs/final_report.md`
 
-## 展示契约
+## 输出说明
 
-- 页面主体永远只展示一份报告。
-- 审核通过：展示 `final_report`。
-- 审核不通过：展示 `draft_report`，并显示警告 `⚠️ 本报告未通过系统严格审核，证据来源可能存在缺失，仅供参考。`
-- Chainlit 后续只消费 `build_report_display(state)`，不要直接判断 `draft_report` / `final_report`。
+`main.py` 会打印：
 
-## Phase 2 PostgreSQL Smoke Test
+- Plan Items
+- Search Results
+- Documents
+- Document Chunks
+- Retrieved Chunks
+- Task Summaries
+- Review Result
+- Final Report
 
-启动依赖服务：
+## 目前限制
 
-```powershell
-docker compose up -d
-```
+- 仍以单轮生成 + 评审为主，未做复杂多轮修订
+- 目前更偏重“可运行、可演示、可扩展”，不是最终生产版
+- 来源里仍可能混入少量营销类文章，已做基础过滤
 
-跑一次固定线程任务：
+## 下一步
 
-```powershell
-.\.venv\Scripts\python.exe main.py --thread-id phase2_smoke_001 "Write a short report about 2026 AI agent trends."
-```
-
-检查 checkpoint：
-
-```powershell
-.\.venv\Scripts\python.exe scripts/phase2_smoke_test.py check --thread-id phase2_smoke_001
-```
-
-重启 Python、VS Code 或 `agent_postgres` 后，再次执行相同检查。`Checkpoint count` 仍非 0 即通过。
-
-## Phase 3 Redis API Cache
-
-Redis 缓存策略：
-
-- 搜索结果：12 小时
-- 网页正文：72 小时
-- Gemini embedding：30 天
-
-检查缓存：
-
-```powershell
-docker exec agent_redis redis-cli DBSIZE
-docker exec agent_redis redis-cli --scan --pattern "cache:v1:*"
-```
-
-降级测试：
-
-```powershell
-docker compose stop redis
-.\.venv\Scripts\python.exe main.py "测试Redis关闭后的降级能力"
-docker compose start redis
-```
-
-Redis 关闭时流程仍能生成报告，只会出现缓存 warning。
-
-## Phase 4 Chroma Run 级隔离
-
-本阶段不做 Chroma Docker 服务化。当前策略：
-
-- Chroma 继续使用本地 `.chroma/` 的 `PersistentClient`
-- 每次 `run_research()` 都生成独立 `run_id`
-- Chroma collection 使用 `run_id` 生成名称，避免不同研究任务互相污染
-- report 输出也按 `thread_id/run_id` 分目录保存
-- `list_recent_runs()` 从 LangGraph checkpoint metadata 聚合历史 run，给未来 Chainlit 历史列表使用
-
-验收重点：
-
-- 同一个 `thread_id` 连跑两次，会得到两个不同 `run_id`
-- 两次运行对应不同 Chroma collection，不再全局清空同一个 collection
-- checkpoint metadata 中能看到 `run_id` 和 `user_query`
-- CLI 仍只输出一个 `=== Report ===` 展示区
-
-## 当前限制
-
-- 仍以单次研究 + reviewer 反馈为主，没有做复杂多轮修订。
-- Chroma 仍是本地 embedded 模式，适合本地 MVP；真正多用户部署时再考虑服务化。
-- 来源质量过滤已经有基础机制，但仍可能混入少量营销类网页。
+- 前端接入
+- 更细粒度的引用追踪
+- 更稳定的来源质量过滤
