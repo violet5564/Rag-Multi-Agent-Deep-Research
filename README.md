@@ -60,7 +60,9 @@ START
 ```powershell
 .\.venv\Scripts\python.exe main.py "Write a report about open-source AI agent frameworks in 2026."
 ```
-
+运行实例
+![运行结果截图](./images/对话界面.png)
+![查询历史对话截图](./images/历史记录.png)
 ## Docker 部署
 
 如果想直接用容器跑完整系统：
