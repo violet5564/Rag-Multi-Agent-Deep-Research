@@ -103,7 +103,7 @@ SEARCH_BACKEND=duckduckgo,brave,yahoo,wikipedia
 
 - Phase 2 is complete in the working model: LangGraph checkpoints are wired to PostgreSQL through `POSTGRES_URL`, `thread_id` scopes each research run, and `list_thread_checkpoints(thread_id)` can read history back.
 - The UI-facing report contract is now unified: only one report display area should be shown, with a warning banner when review does not pass.
-- Phase 3 is next: Redis caching for search, web fetch, and embeddings should be added without changing the node logic contract.
+- Phase 3 is complete in the working model: Redis caches search, web fetch, and embedding calls with best-effort fallback, while writer/reviewer generation stays uncached.
 
 ## Display Contract
 
@@ -143,3 +143,33 @@ Optional all-in-one run helper:
 ```
 
 Restart Python, optionally restart the `agent_postgres` container, then run the `check` command again with the same `thread_id`. The smoke test passes when the checkpoint count remains non-zero after restart.
+
+## Phase 3 Redis API Cache
+
+Redis is used as a best-effort cache for deterministic external calls:
+
+- search results: 12 hours
+- fetched webpage text: 72 hours
+- Gemini embeddings: 30 days
+
+The writer/reviewer Gemini generation path is not cached in this phase.
+
+Start PostgreSQL and Redis together:
+
+```powershell
+docker compose up -d
+```
+
+The local default Redis URL is:
+
+```env
+REDIS_URL=redis://localhost:6379/0
+```
+
+If Redis is unavailable, the app logs a cache warning and falls back to direct API calls. The cache layer does not append errors to `ResearchState.errors`.
+
+Validated behaviors:
+
+- repeated search and webpage fetch requests reuse `cache:v1:*` entries
+- embedding calls are cached with a long TTL
+- Redis shutdown does not break the main research flow

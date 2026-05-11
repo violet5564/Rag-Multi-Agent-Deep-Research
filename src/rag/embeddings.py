@@ -5,6 +5,10 @@ from dotenv import load_dotenv
 from langchain_google_genai import GoogleGenerativeAIEmbeddings
 
 from src.llm.gemini import PROJECT_ROOT
+from src.runtime.cache import (
+    get_embedding_cache_ttl_seconds,
+    read_through_json_cache,
+)
 
 
 DEFAULT_EMBEDDING_MODEL = "models/gemini-embedding-001"
@@ -25,13 +29,38 @@ def get_embedding_model() -> GoogleGenerativeAIEmbeddings:
     )
 
 
+def _embedding_model_name() -> str:
+    return os.getenv("GEMINI_EMBEDDING_MODEL", DEFAULT_EMBEDDING_MODEL)
+
+
 def embed_texts(texts: list[str]) -> list[list[float]]:
     """Embed document chunks with the configured Gemini embedding model."""
     if not texts:
         return []
-    return get_embedding_model().embed_documents(texts)
+
+    cached_value = read_through_json_cache(
+        kind="embedding",
+        provider="gemini",
+        payload={
+            "model": _embedding_model_name(),
+            "texts": texts,
+        },
+        ttl_seconds=get_embedding_cache_ttl_seconds(),
+        loader=lambda: get_embedding_model().embed_documents(texts),
+    )
+    return [[float(value) for value in vector] for vector in cached_value]
 
 
 def embed_query(query: str) -> list[float]:
     """Embed a retrieval query with the same Gemini embedding model."""
-    return get_embedding_model().embed_query(query)
+    cached_value = read_through_json_cache(
+        kind="embedding_query",
+        provider="gemini",
+        payload={
+            "model": _embedding_model_name(),
+            "query": query,
+        },
+        ttl_seconds=get_embedding_cache_ttl_seconds(),
+        loader=lambda: get_embedding_model().embed_query(query),
+    )
+    return [float(value) for value in cached_value]

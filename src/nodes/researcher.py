@@ -1,8 +1,8 @@
 import hashlib
 import re
 import time
-from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
+from src.runtime.cache import normalize_url
 from src.state import Document, ResearchState, SearchResult
 from src.tools.search import search_tool
 from src.tools.webpage import fetch_webpage_text
@@ -31,22 +31,7 @@ LOW_QUALITY_CONTENT_PATTERNS = (
 
 def _normalize_url(url: str) -> str:
     """Normalize URLs so tracking parameters do not create duplicate records."""
-    parsed = urlsplit(url.strip())
-    filtered_query = [
-        (key, value)
-        for key, value in parse_qsl(parsed.query, keep_blank_values=True)
-        if not key.lower().startswith("utm_")
-        and key.lower() not in {"srsltid", "gclid", "fbclid", "yclid"}
-    ]
-    return urlunsplit(
-        (
-            parsed.scheme.lower(),
-            parsed.netloc.lower(),
-            parsed.path.rstrip("/"),
-            urlencode(filtered_query, doseq=True),
-            "",
-        )
-    )
+    return normalize_url(url)
 
 
 def _content_fingerprint(title: str, content: str) -> str:

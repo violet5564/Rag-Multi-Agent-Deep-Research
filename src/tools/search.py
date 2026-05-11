@@ -5,6 +5,11 @@ import requests
 from ddgs import DDGS
 from dotenv import load_dotenv
 
+from src.runtime.cache import (
+    get_search_cache_ttl_seconds,
+    normalize_search_query,
+    read_through_json_cache,
+)
 from src.state import Document, SearchResult
 
 
@@ -112,14 +117,44 @@ def _tavily_search(query: str, max_results: int) -> tuple[list[SearchResult], li
     return results, documents
 
 
+def _search_result_payload(loader_result: tuple[list[SearchResult], list[Document]]) -> dict[str, list[dict[str, object]]]:
+    results, documents = loader_result
+    return {"results": results, "documents": documents}
+
+
 def search_tool(query: str, max_results: int = 3) -> tuple[list[SearchResult], list[Document]]:
     """Search with the configured provider and normalize results/documents."""
     search_api = _normalize_search_api(os.getenv("SEARCH_API"))
+    normalized_query = normalize_search_query(query)
 
     if search_api == SearchAPI.TAVILY:
-        return _tavily_search(query, max_results)
+        cache_payload = {
+            "query": normalized_query,
+            "max_results": max_results,
+            "search_depth": os.getenv("TAVILY_SEARCH_DEPTH", "advanced").strip(),
+        }
+        cached_value = read_through_json_cache(
+            kind="search",
+            provider=search_api.value,
+            payload=cache_payload,
+            ttl_seconds=get_search_cache_ttl_seconds(),
+            loader=lambda: _search_result_payload(_tavily_search(query, max_results)),
+        )
+        return list(cached_value.get("results", [])), list(cached_value.get("documents", []))
 
-    return _ddg_search(query, max_results)
+    cache_payload = {
+        "query": normalized_query,
+        "max_results": max_results,
+        "backend": os.getenv("SEARCH_BACKEND", DEFAULT_SEARCH_BACKEND).strip(),
+    }
+    cached_value = read_through_json_cache(
+        kind="search",
+        provider=search_api.value,
+        payload=cache_payload,
+        ttl_seconds=get_search_cache_ttl_seconds(),
+        loader=lambda: _search_result_payload(_ddg_search(query, max_results)),
+    )
+    return list(cached_value.get("results", [])), list(cached_value.get("documents", []))
 
 
 def web_search(query: str, max_results: int = 3) -> list[SearchResult]:
