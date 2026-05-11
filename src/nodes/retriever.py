@@ -79,6 +79,7 @@ def retriever_node(state: ResearchState) -> dict:
     """Index document chunks in ChromaDB and retrieve the most relevant evidence."""
     errors = list(state.get("errors", []))
     document_chunks = state.get("document_chunks", [])
+    run_id = state["run_id"]
 
     if not document_chunks:
         errors.append("retriever_no_document_chunks")
@@ -86,18 +87,18 @@ def retriever_node(state: ResearchState) -> dict:
 
     try:
         # Build a fresh vector index for the current research run.
-        add_chunks(document_chunks)
+        add_chunks(document_chunks, run_id=run_id)
 
         retrieved_chunks: list[RetrievedChunk] = []
         retrieved_chunks_by_task: dict[str, list[RetrievedChunk]] = {}
 
         # Retrieve evidence for the user's original high-level research question.
-        retrieved_chunks.extend(query_chunks(state["user_query"], top_k=USER_QUERY_TOP_K))
+        retrieved_chunks.extend(query_chunks(state["user_query"], run_id=run_id, top_k=USER_QUERY_TOP_K))
 
         # Also retrieve evidence for each planner query to improve topic coverage.
         for task in state.get("plan_items", []):
             task_query = task["query"]
-            task_chunks = query_chunks(task_query, top_k=PLAN_QUERY_TOP_K)
+            task_chunks = query_chunks(task_query, run_id=run_id, top_k=PLAN_QUERY_TOP_K)
             retrieved_chunks.extend(task_chunks)
             retrieved_chunks_by_task[task["title"]] = task_chunks
 

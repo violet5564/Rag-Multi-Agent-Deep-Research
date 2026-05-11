@@ -34,6 +34,7 @@ def main():
     user_query = " ".join(args.query).strip() or DEFAULT_QUERY
     final_state = run_research(user_query, thread_id=args.thread_id)
     print(f"Thread ID: {final_state['thread_id']}")
+    print(f"Run ID: {final_state['run_id']}")
     print("")
     print(format_run_summary(final_state))
 

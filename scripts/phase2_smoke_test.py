@@ -55,6 +55,7 @@ def run_command(thread_id: str, query_parts: Sequence[str]) -> None:
     query = " ".join(query_parts).strip() or DEFAULT_QUERY
     final_state = run_research(query, thread_id=thread_id)
     print(f"Thread ID: {final_state['thread_id']}")
+    print(f"Run ID: {final_state['run_id']}")
     print("")
     print(format_run_summary(final_state))
     print("")

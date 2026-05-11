@@ -104,13 +104,13 @@ Report generation failed during this iteration. The following task summaries are
 The retrieval and summarization pipeline is in place, but the report writer could not produce a final draft."""
 
 
-def _save_report(report: str, user_query: str) -> None:
-    """Persist the latest report to disk for inspection and comparison."""
-    output_dir = PROJECT_ROOT / "outputs"
+def _save_report(report: str, user_query: str, thread_id: str, run_id: str) -> None:
+    """Persist the latest report under the current run scope."""
+    output_dir = PROJECT_ROOT / "outputs" / "runs" / thread_id / run_id
     output_dir.mkdir(parents=True, exist_ok=True)
     output_path = output_dir / "final_report.md"
     output_path.write_text(
-        f"# Research Report\n\n<!-- Query: {user_query} -->\n\n{report}\n",
+        f"# Research Report\n\n<!-- Thread ID: {thread_id} -->\n<!-- Run ID: {run_id} -->\n<!-- Query: {user_query} -->\n\n{report}\n",
         encoding="utf-8",
     )
 
@@ -119,6 +119,8 @@ def writer_node(state: ResearchState) -> dict:
     """Generate the draft report from task summaries instead of raw chunks."""
     errors = list(state.get("errors", []))
     user_query = state["user_query"]
+    thread_id = state["thread_id"]
+    run_id = state["run_id"]
     task_summaries = state.get("task_summaries", [])
     iteration = state.get("iteration", 0) + 1
     review_result = state.get("review_result", {})
@@ -151,7 +153,7 @@ def writer_node(state: ResearchState) -> dict:
 
     draft_report = draft_report.strip()
     try:
-        _save_report(draft_report, user_query)
+        _save_report(draft_report, user_query, thread_id, run_id)
     except Exception as error:
         errors.append(f"writer_save_error: {error}")
 

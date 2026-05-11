@@ -54,6 +54,7 @@ class ReviewResult(TypedDict):
 
 class ResearchState(TypedDict):
     thread_id: str
+    run_id: str
     user_query: str
     current_date: str
     search_queries: list[str]

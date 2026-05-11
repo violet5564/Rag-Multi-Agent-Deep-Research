@@ -34,13 +34,21 @@ def build_report_display(final_state: ResearchState) -> dict[str, object]:
         "approved": approved,
         "warning": warning,
         "review_result": review_result,
+        "thread_id": final_state.get("thread_id", ""),
+        "run_id": final_state.get("run_id", ""),
     }
 
 
-def build_initial_state(user_query: str, thread_id: str | None = None) -> ResearchState:
+def build_initial_state(
+    user_query: str,
+    thread_id: str | None = None,
+    run_id: str | None = None,
+) -> ResearchState:
     resolved_thread_id = thread_id or uuid4().hex
+    resolved_run_id = run_id or uuid4().hex
     return {
         "thread_id": resolved_thread_id,
+        "run_id": resolved_run_id,
         "user_query": user_query,
         "current_date": date.today().isoformat(),
         "search_queries": [],
@@ -65,9 +73,18 @@ def build_initial_state(user_query: str, thread_id: str | None = None) -> Resear
     }
 
 
-def run_research(user_query: str, *, thread_id: str | None = None) -> ResearchState:
-    initial_state = build_initial_state(user_query, thread_id=thread_id)
-    config = build_checkpoint_config(initial_state["thread_id"])
+def run_research(
+    user_query: str,
+    *,
+    thread_id: str | None = None,
+    run_id: str | None = None,
+) -> ResearchState:
+    initial_state = build_initial_state(user_query, thread_id=thread_id, run_id=run_id)
+    config = build_checkpoint_config(
+        initial_state["thread_id"],
+        run_id=initial_state["run_id"],
+        user_query=user_query,
+    )
 
     with open_postgres_checkpointer() as checkpointer:
         app = build_graph(checkpointer=checkpointer)

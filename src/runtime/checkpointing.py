@@ -13,8 +13,18 @@ from src.llm.gemini import PROJECT_ROOT
 load_dotenv(PROJECT_ROOT / ".env", encoding="utf-8-sig")
 
 
-def build_checkpoint_config(thread_id: str) -> dict[str, dict[str, str]]:
-    return {"configurable": {"thread_id": thread_id}}
+def build_checkpoint_config(
+    thread_id: str,
+    *,
+    run_id: str | None = None,
+    user_query: str | None = None,
+) -> dict[str, dict[str, str]]:
+    configurable = {"thread_id": thread_id}
+    if run_id:
+        configurable["run_id"] = run_id
+    if user_query:
+        configurable["user_query"] = user_query
+    return {"configurable": configurable}
 
 
 def get_postgres_url() -> str:
@@ -56,8 +66,49 @@ def list_thread_checkpoints(thread_id: str, limit: int = 20) -> list[dict[str, o
                         "step": _read_field(metadata, "step"),
                         "parents": _read_field(metadata, "parents"),
                         "run_id": _read_field(metadata, "run_id"),
+                        "user_query": _read_field(metadata, "user_query"),
                     },
                 }
             )
 
         return checkpoints
+
+
+def list_recent_runs(limit: int = 20) -> list[dict[str, object]]:
+    """Return one recent checkpoint metadata record per run_id.
+
+    LangGraph stores scalar configurable values in checkpoint metadata, so this
+    gives Chainlit a lightweight run list without creating a custom table.
+    """
+    with open_postgres_checkpointer() as checkpointer:
+        if checkpointer is None:
+            return []
+
+        runs: list[dict[str, object]] = []
+        seen_run_ids: set[str] = set()
+        checkpoint_limit = max(limit * 30, 100)
+
+        for checkpoint_tuple in checkpointer.list(None, limit=checkpoint_limit):
+            metadata = checkpoint_tuple.metadata
+            run_id = str(_read_field(metadata, "run_id") or "")
+            if not run_id or run_id in seen_run_ids:
+                continue
+
+            config = checkpoint_tuple.config or {}
+            configurable = config.get("configurable", {}) if isinstance(config, dict) else {}
+
+            seen_run_ids.add(run_id)
+            runs.append(
+                {
+                    "thread_id": configurable.get("thread_id"),
+                    "run_id": run_id,
+                    "user_query": _read_field(metadata, "user_query"),
+                    "checkpoint_id": configurable.get("checkpoint_id"),
+                    "source": _read_field(metadata, "source"),
+                    "step": _read_field(metadata, "step"),
+                }
+            )
+            if len(runs) >= limit:
+                break
+
+        return runs

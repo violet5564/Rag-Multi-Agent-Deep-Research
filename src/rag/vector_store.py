@@ -20,7 +20,7 @@ from src.state import DocumentChunk, RetrievedChunk
 
 
 CHROMA_DIR = PROJECT_ROOT / ".chroma"
-COLLECTION_NAME = "deep_research_chunks"
+COLLECTION_PREFIX = "deep_research_chunks"
 
 
 def _get_client() -> chromadb.PersistentClient:
@@ -30,18 +30,25 @@ def _get_client() -> chromadb.PersistentClient:
     return chromadb.PersistentClient(path=str(CHROMA_DIR))
 
 
-def reset_collection():
-    """Recreate the research collection for the current run."""
+def build_collection_name(run_id: str) -> str:
+    safe_run_id = "".join(char for char in run_id.strip().lower() if char.isalnum())
+    if not safe_run_id:
+        raise ValueError("run_id is required for Chroma collection isolation")
+    return f"{COLLECTION_PREFIX}__{safe_run_id[:32]}"
+
+
+def reset_collection(run_id: str):
+    """Recreate only the Chroma collection for the current run."""
     client = _get_client()
+    collection_name = build_collection_name(run_id)
     try:
-        # During this prototype phase, every run builds a clean index from current documents.
-        client.delete_collection(COLLECTION_NAME)
+        client.delete_collection(collection_name)
     except Exception:
-        # Chroma raises if the collection does not exist yet; that is fine on first run.
+        # Chroma raises if this run collection does not exist yet; first runs are fine.
         pass
 
     return client.create_collection(
-        name=COLLECTION_NAME,
+        name=collection_name,
         # Chroma returns cosine distance, so smaller distance means higher similarity.
         metadata={"hnsw:space": "cosine"},
     )
@@ -53,13 +60,13 @@ def _chunk_id(chunk: DocumentChunk) -> str:
     return f"{url_hash}_{chunk['chunk_index']}"
 
 
-def add_chunks(chunks: list[DocumentChunk]) -> int:
+def add_chunks(chunks: list[DocumentChunk], *, run_id: str) -> int:
     """Embed and store document chunks in ChromaDB."""
     if not chunks:
-        reset_collection()
+        reset_collection(run_id)
         return 0
 
-    collection = reset_collection()
+    collection = reset_collection(run_id)
     texts = [chunk["text"] for chunk in chunks]
 
     # Convert chunk text into vectors with the configured Gemini embedding model.
@@ -88,13 +95,13 @@ def _distance_to_score(distance: float) -> float:
     return max(0.0, min(1.0, 1.0 - distance))
 
 
-def query_chunks(query: str, top_k: int = 5) -> list[RetrievedChunk]:
+def query_chunks(query: str, *, run_id: str, top_k: int = 5) -> list[RetrievedChunk]:
     """Retrieve chunks related to a query from ChromaDB."""
     if not query.strip() or top_k <= 0:
         return []
 
     client = _get_client()
-    collection = client.get_collection(COLLECTION_NAME)
+    collection = client.get_collection(build_collection_name(run_id))
 
     # Embed the query into the same vector space as the stored document chunks.
     results = collection.query(
